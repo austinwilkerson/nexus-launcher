@@ -172,13 +172,13 @@ it('offers DualSense and DualShock 4 per-game overrides reflecting global defaul
   expect(off).toContain('DualSense compatibility mode');
   expect(off).toContain('DualShock 4 compatibility mode');
   expect(off).toContain('054c:09cc');
-  expect(off).toContain('<option value="default" selected="">Use global default (Off)</option>');
+  expect(off).toContain('<option value="default" selected="">Use global default (currently off)</option>');
   expect(off).toContain('for this game only');
   expect(off).toContain('Does not change Xbox controller settings');
   expect(off).toContain('adaptive triggers may be unavailable');
 
   const globalOn = render({}, { dualShock4Compatibility: true });
-  expect(globalOn).toContain('<option value="default" selected="">Use global default (On)</option>');
+  expect(globalOn).toContain('<option value="default" selected="">Use global default (currently on)</option>');
 
   const enabled = render({ dualSenseCompatibility: true });
   expect(enabled).toContain('<option value="enabled" selected="">Enabled (this game only)</option>');
