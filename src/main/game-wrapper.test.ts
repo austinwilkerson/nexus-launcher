@@ -227,3 +227,28 @@ it('keeps the default fast path and creates nothing when no overlay applies', as
   expect((await prepareGameWrapper(wine, undefined, dir, process.env, root, { steamOverlayLibraries: [] })).command).toBe(wine);
   await expect(stat(dir)).rejects.toThrow();
 });
+
+it('applies global controller compatibility defaults and honours per-game overrides', async () => {
+  const { root, wine, env } = await setup();
+  await writeFile(wine, '#!/bin/sh\nprintf "%s\\n" "$PROTON_DISABLE_HIDRAW"\n');
+  const source = { ...env, PROTON_DISABLE_HIDRAW: '' };
+
+  // Global DualShock 4 default applies to games with no per-game override (including legacy false).
+  const inherited = await prepareGameWrapper(wine, { ...defaultLaunchTools, dualShock4Compatibility: false },
+    path.join(root, 'inherited'), source, root, { controllerDefaults: { dualShock4Compatibility: true } });
+  expect((await run(inherited.command, [], { env: source })).output.trim()).toBe('0x054c/0x05c4,0x054c/0x09cc,0x054c/0x0ba0');
+  await inherited.cleanup();
+
+  // Explicit per-game `'disabled'` opts out cleanly and uses the fast path without creating a wrapper.
+  const optOutDir = path.join(root, 'opt-out');
+  const optOut = await prepareGameWrapper(wine, { ...defaultLaunchTools, dualSenseCompatibility: 'disabled', dualShock4Compatibility: 'disabled' },
+    optOutDir, source, root, { controllerDefaults: { dualSenseCompatibility: true, dualShock4Compatibility: true } });
+  expect(optOut.command).toBe(wine);
+  await expect(stat(optOutDir)).rejects.toThrow();
+
+  // Explicit per-game override still enables DualSense when only DualShock 4 is enabled globally.
+  const combined = await prepareGameWrapper(wine, { ...defaultLaunchTools, dualSenseCompatibility: true },
+    path.join(root, 'combined'), source, root, { controllerDefaults: { dualShock4Compatibility: true } });
+  expect((await run(combined.command, [], { env: source })).output.trim()).toBe('0x054c/0x0ce6,0x054c/0x05c4,0x054c/0x09cc,0x054c/0x0ba0');
+  await combined.cleanup();
+});

@@ -1,6 +1,6 @@
 import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
-import { commandWords, normalizeLaunchTools, parseLaunchOptions } from '../shared/launch-tools.js';
+import { commandWords, normalizeLaunchTools, parseLaunchOptions, resolveControllerCompatibility, type ControllerCompatibilityDefaults } from '../shared/launch-tools.js';
 import type { GameLaunchTools } from '../shared/types.js';
 
 const quote = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -49,6 +49,8 @@ export interface GameWrapperOptions {
    * launch tools, and never replace an explicit LD_PRELOAD.
    */
   steamOverlayLibraries?: readonly string[];
+  /** Global controller compatibility defaults from Settings, overridable per game. */
+  controllerDefaults?: ControllerCompatibilityDefaults;
 }
 
 /** Only wraps the game's Wine entry point. Auth, service, prefix setup and Stop stay outside. */
@@ -63,12 +65,13 @@ export async function prepareGameWrapper(wine: string, value: GameLaunchTools | 
   const overlay = options.steamOverlayLibraries?.length && !Object.hasOwn(environment, 'LD_PRELOAD')
     ? options.steamOverlayLibraries : undefined;
   const restoreOverlay = overlay !== undefined;
-  if (tools.dualSenseCompatibility || tools.dualShock4Compatibility) {
+  const controllers = resolveControllerCompatibility(tools, options.controllerDefaults);
+  if (controllers.dualSenseCompatibility || controllers.dualShock4Compatibility) {
     const disabled = environment.PROTON_DISABLE_HIDRAW ?? env.PROTON_DISABLE_HIDRAW ?? '';
     // Match Wine's DualShock 4 models (v1, v2 and wireless adapter), separately
     // from the existing DualSense option. SDL remains responsible for mapping.
-    const required = [...(tools.dualSenseCompatibility ? ['0x054c/0x0ce6'] : []),
-      ...(tools.dualShock4Compatibility ? ['0x054c/0x05c4','0x054c/0x09cc','0x054c/0x0ba0'] : [])];
+    const required = [...(controllers.dualSenseCompatibility ? ['0x054c/0x0ce6'] : []),
+      ...(controllers.dualShock4Compatibility ? ['0x054c/0x05c4','0x054c/0x09cc','0x054c/0x0ba0'] : [])];
     const current = disabled === '0' ? '' : disabled;
     const existing = new Set(current.toLowerCase().split(/[,\s]+/));
     environment.PROTON_DISABLE_HIDRAW = disabled === '1' ? disabled

@@ -454,6 +454,7 @@ button.primary svg, button.secondary svg { width: 17px; height: 17px; }
 .settings-storage { margin-bottom: 14px; }
 .settings-storage > .settings-card + .settings-card { margin-top: 14px; }
 .settings-storage .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.controller-settings-list { display: grid; gap: 14px; }
 .settings-diagnostics { padding: 0; }
 .settings-diagnostics > summary { display: flex; align-items: center; gap: 12px; padding: 18px 24px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; }
 .settings-diagnostics > summary::-webkit-details-marker { display: none; }

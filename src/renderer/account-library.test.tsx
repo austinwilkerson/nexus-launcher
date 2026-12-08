@@ -165,13 +165,24 @@ it('offers saved per-game overlay options and Steam-style environment and argume
   expect(html).toContain('checked');
 });
 
-it('offers DualSense compatibility per game, off by default and with feature limitations', () => {
-  const render = (enabled: boolean) => renderToStaticMarkup(<GameLaunchToolFields value={{ ...defaultLaunchTools, dualSenseCompatibility:enabled }} change={() => {}} />);
-  const off = render(false), on = render(true);
+it('offers DualSense and DualShock 4 per-game overrides reflecting global defaults and feature limitations', () => {
+  const render = (tools: Partial<typeof defaultLaunchTools>, defaults?: { dualSenseCompatibility?: boolean; dualShock4Compatibility?: boolean }) =>
+    renderToStaticMarkup(<GameLaunchToolFields value={{ ...defaultLaunchTools, ...tools }} defaults={defaults} change={() => {}} />);
+  const off = render({});
   expect(off).toContain('DualSense compatibility mode');
-  expect(off).not.toContain('checked');
-  expect(on).toContain('checked');
-  expect(on).toContain('for this game only');
-  expect(on).toContain('Does not change Xbox controller settings');
-  expect(on).toContain('adaptive triggers may be unavailable');
+  expect(off).toContain('DualShock 4 compatibility mode');
+  expect(off).toContain('054c:09cc');
+  expect(off).toContain('<option value="default" selected="">Use global default (Off)</option>');
+  expect(off).toContain('for this game only');
+  expect(off).toContain('Does not change Xbox controller settings');
+  expect(off).toContain('adaptive triggers may be unavailable');
+
+  const globalOn = render({}, { dualShock4Compatibility: true });
+  expect(globalOn).toContain('<option value="default" selected="">Use global default (On)</option>');
+
+  const enabled = render({ dualSenseCompatibility: true });
+  expect(enabled).toContain('<option value="enabled" selected="">Enabled (this game only)</option>');
+
+  const disabled = render({ dualShock4Compatibility: 'disabled' }, { dualShock4Compatibility: true });
+  expect(disabled).toContain('<option value="disabled" selected="">Disabled (this game only)</option>');
 });

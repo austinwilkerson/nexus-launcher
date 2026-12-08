@@ -864,6 +864,20 @@ it('changes only the tray preference without restarting account/backend work',as
  await expect(h.handlers.get('update-settings')!({}, {closeToTray:'true'})).rejects.toThrow('close-to-tray');
 });
 
+it('updates global controller compatibility defaults without restarting account/backend work', async () => {
+ const accounts = h.accountRequests, backend = h.backendRefreshes;
+ await ipc('update-settings', { dualSenseCompatibility: true, dualShock4Compatibility: true });
+ expect(snapshot().settings.dualSenseCompatibility).toBe(true);
+ expect(snapshot().settings.dualShock4Compatibility).toBe(true);
+ await ipc('update-settings', { dualSenseCompatibility: false, dualShock4Compatibility: false });
+ expect(snapshot().settings.dualSenseCompatibility).toBe(false);
+ expect(snapshot().settings.dualShock4Compatibility).toBe(false);
+ expect(h.accountRequests).toBe(accounts);
+ expect(h.backendRefreshes).toBe(backend);
+ await expect(ipc('update-settings', { dualSenseCompatibility: 'yes' })).rejects.toThrow('Invalid DualSense compatibility setting');
+ await expect(ipc('update-settings', { dualShock4Compatibility: 'yes' })).rejects.toThrow('Invalid DualShock 4 compatibility setting');
+});
+
 it('cancels background update checks before play, install and removal, and supports an explicit stop (#480)', async () => {
   const begin = async () => {
     const count = h.updateSignals.length;

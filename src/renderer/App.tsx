@@ -22,9 +22,9 @@ import {xboxOverlaySettings} from '../shared/xbox-overlay-settings';
 import './xbox-desktop-social.css';
 import { estimateTimeRemaining, isNewerVersion } from '../shared/utils';
 import { subscriptionBadge } from '../shared/subscription';
-import { defaultLaunchTools, normalizeLaunchTools } from '../shared/launch-tools';
+import { controllerCompatibilityMode, defaultLaunchTools, normalizeLaunchTools, type ControllerCompatibilityDefaults } from '../shared/launch-tools';
 import { DEFAULT_SHADER_CACHE_GIB, shaderCacheLimits } from '../shared/shader-cache';
-import type { GameLaunchTools } from '../shared/types';
+import type { ControllerCompatibilityMode, GameLaunchTools } from '../shared/types';
 import { catalogInstallRequest, PackageInstallProvider, usePackageInstall } from './PackageInstall';
 import { defaultLibraryFilters, loadLibraryFilters, saveLibraryFilters, libraryProductMatchesPlayState, rankLibraryRows, type LibraryFilters } from './library-preferences';
 import { InstallQueueShortcut } from './InstallQueueShortcut';
@@ -812,11 +812,23 @@ function GameContentDialog({ game, data, close, toast }: { game: Game; data: App
   </section></div>;
 }
 
-export function GameLaunchToolFields({ value, change }: { value: GameLaunchTools; change: (value: GameLaunchTools) => void }) {
+export function GameLaunchToolFields({ value, defaults, change }: { value: GameLaunchTools; defaults?: ControllerCompatibilityDefaults; change: (value: GameLaunchTools) => void }) {
   const update = (patch: Partial<GameLaunchTools>) => change({ ...value, ...patch });
+  const dualSenseMode = controllerCompatibilityMode(value.dualSenseCompatibility, 'DualSense');
+  const dualShock4Mode = controllerCompatibilityMode(value.dualShock4Compatibility, 'DualShock 4');
+  const controllerValue = (mode: ControllerCompatibilityMode): true | 'disabled' | undefined =>
+    mode === 'enabled' ? true : mode === 'disabled' ? 'disabled' : undefined;
   return <fieldset className="game-launch-tools"><legend>{ui("ui.launch_tools_c1a69e7")}</legend>
-    <CheckField className="tool-checkbox" checked={value.dualSenseCompatibility === true} onChange={event => update({ dualSenseCompatibility: event.target.checked })} label={ui("ui.dualsense_compatibility_mode_666f577")} description={ui("ui.try_this_if_a_standard_dualsense_controller_is_n_114e408")} />
-    <CheckField className="tool-checkbox" checked={value.dualShock4Compatibility === true} onChange={event => update({ dualShock4Compatibility: event.target.checked })} label={ui("controllers.dualshock4_compatibility")} description={ui("controllers.dualshock4_help")} />
+    <label>{ui("ui.dualsense_compatibility_mode_666f577")}<select value={dualSenseMode} onChange={event => update({ dualSenseCompatibility: controllerValue(event.target.value as ControllerCompatibilityMode) })}>
+      <option value="default">{defaults?.dualSenseCompatibility ? ui("controllers.mode_default_on") : ui("controllers.mode_default_off")}</option>
+      <option value="enabled">{ui("controllers.mode_enabled")}</option>
+      <option value="disabled">{ui("controllers.mode_disabled")}</option>
+    </select><small>{ui("ui.try_this_if_a_standard_dualsense_controller_is_n_114e408")}</small></label>
+    <label>{ui("controllers.dualshock4_compatibility")}<select value={dualShock4Mode} onChange={event => update({ dualShock4Compatibility: controllerValue(event.target.value as ControllerCompatibilityMode) })}>
+      <option value="default">{defaults?.dualShock4Compatibility ? ui("controllers.mode_default_on") : ui("controllers.mode_default_off")}</option>
+      <option value="enabled">{ui("controllers.mode_enabled")}</option>
+      <option value="disabled">{ui("controllers.mode_disabled")}</option>
+    </select><small>{ui("controllers.dualshock4_help")}</small></label>
     <CheckField className="tool-checkbox" checked={value.mangoHud} onChange={event => update({ mangoHud: event.target.checked })} label={ui("ui.enable_mangohud_dcae6c8")} />
     <CheckField className="tool-checkbox" checked={value.gamescope} onChange={event => update({ gamescope: event.target.checked })} label={ui("ui.run_in_gamescope_58f2d35")} />
     {value.gamescope ? <label>{ui("ui.gamescope_options_cb81326")}<input value={value.gamescopeArgs} maxLength={2048} placeholder="-W 1920 -H 1080 -f" onChange={event => update({ gamescopeArgs: event.target.value })} /><small>{ui("ui.only_options_nexus_adds_the_game_command_mangohu_c4b6ad8")}</small></label> : null}
@@ -1043,7 +1055,7 @@ export function LibraryPage({ data, toast, filters, onFiltersChange, selection, 
         <label>{ui("ui.display_name_2b7f6a8")}<input data-gamepad-initial required value={editTitle} onChange={(event) => setEditTitle(event.target.value)} /></label>
         <GameLanguage value={editLocale} locales={localeOptions} onChange={setEditLocale} />
         <GameRuntimeFields value={editRuntime} installed={runtimeChoices} change={setEditRuntime}/>
-        <GameLaunchToolFields value={editTools} change={setEditTools} />
+        <GameLaunchToolFields value={editTools} defaults={{ dualSenseCompatibility: data.settings.dualSenseCompatibility === true, dualShock4Compatibility: data.settings.dualShock4Compatibility === true }} change={setEditTools} />
         <div className="dialog-actions"><button type="button" className="secondary" disabled={dialogBusy} data-gamepad-cancel onClick={() => setDialogGame(undefined)}>{ui("ui.cancel_19766ed")}</button><button className="primary" disabled={dialogBusy || !editTitle.trim()}><Check />{ui("ui.save_1509f56")}</button></div>
       </form>}
     </section></div> : null}
@@ -1278,6 +1290,13 @@ export function SettingsPage({ data, toast }: { data: AppSnapshot; toast: (value
       </section>
       <section className="settings-card compact"><div className="settings-heading"><div className="settings-icon"><HardDrive /></div><div><h2>{ui("ui.storage_and_launch_paths_d3c8c4d")}</h2></div></div><div className="form-grid"><label>{ui("ui.default_game_location_5e830cb")}<div className="input-action"><input value={form.installRoot} onChange={(event) => setForm({ ...form, installRoot: event.target.value })} /><button type="button" aria-label={ui('ui.browse_3227aa9')} onClick={() => pick('install')}><FolderOpen /></button></div></label><label>{ui("ui.market_5238d9b")}<input value={form.market} onChange={(event) => setForm({ ...form, market: event.target.value })} /></label><label>{ui("ui.parallel_streams_e81513c")}<input type="number" min="1" max="16" value={form.parallelDownloads} onChange={(event) => setForm({ ...form, parallelDownloads: Number(event.target.value) })} /></label><label>{ui("ui.versioned_runtime_directory_3764480")}<div className="input-action"><input value={form.runtimeRoot} onChange={(event) => setForm({ ...form, runtimeRoot: event.target.value })} /><button type="button" aria-label={ui('ui.browse_3227aa9')} onClick={() => pick('runtime')}><FolderOpen /></button></div></label><label>{ui("ui.wine_proton_binary_2b08a4a")}<div className="input-action"><input value={form.winePath} onChange={(event) => setForm({ ...form, winePath: event.target.value })} placeholder={ui("ui.selected_automatically_by_the_runtime_manager_0722211")} /><button type="button" aria-label={ui('ui.browse_3227aa9')} onClick={() => pick('wine')}><FolderOpen /></button></div></label></div><div className="save-row"><button className="primary" disabled={busy === 'save'} onClick={() => invoke('save', () => window.launcher.updateSettings(storageSettingsPatch(form)), ui("ui.settings_saved_ae493e2"))}>{busy === 'save' ? <LoaderCircle className="spin" /> : <Check />}{ui("ui.save_1509f56")}</button></div></section>
     </div>
+    <section className="settings-card compact controller-settings">
+      <div className="settings-heading"><div className="settings-icon"><Gamepad2 /></div><div><h2>{ui('settings.controllers_title')}</h2><p>{ui('settings.controllers_help')}</p></div></div>
+      <div className="controller-settings-list">
+        <CheckField className="controller-toggle" role="switch" label={ui('ui.dualsense_compatibility_mode_666f577')} description={ui('controllers.dualsense_global_help')} checked={form.dualSenseCompatibility === true} disabled={Boolean(busy)} onChange={event => { const dualSenseCompatibility = event.target.checked; setForm({ ...form, dualSenseCompatibility }); void invoke('dualsense-compatibility', () => window.launcher.updateSettings({ dualSenseCompatibility }), ui('settings.controllers_saved')); }} />
+        <CheckField className="controller-toggle" role="switch" label={ui('controllers.dualshock4_compatibility')} description={ui('controllers.dualshock4_help')} checked={form.dualShock4Compatibility === true} disabled={Boolean(busy)} onChange={event => { const dualShock4Compatibility = event.target.checked; setForm({ ...form, dualShock4Compatibility }); void invoke('dualshock4-compatibility', () => window.launcher.updateSettings({ dualShock4Compatibility }), ui('settings.controllers_saved')); }} />
+      </div>
+    </section>
     <details className="settings-card settings-guide" aria-label={ui('settings.guide_title')}>
       <summary><PanelLeft aria-hidden="true"/><span className="guide-summary-text"><strong>{ui('settings.guide_title')}</strong><small>{ui('settings.guide_summary')}</small></span><span className={`guide-state${savedOverlay.overlayEnabled?' on':''}`}>{savedOverlay.overlayEnabled?ui('settings.guide_on'):ui('settings.guide_off')}</span><ChevronRight aria-hidden="true"/></summary>
       <div className="guide-settings-content">

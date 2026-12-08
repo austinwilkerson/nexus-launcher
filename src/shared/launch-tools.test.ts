@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { commandWords, defaultLaunchTools, normalizeLaunchTools, parseLaunchOptions } from './launch-tools.js';
+import { commandWords, controllerCompatibilityMode, defaultLaunchTools, normalizeLaunchTools, parseLaunchOptions, resolveControllerCompatibility } from './launch-tools.js';
 
 it('parses Steam-style environment, wrapper and trailing game arguments without shell evaluation', () => {
   expect(parseLaunchOptions('WINEDLLOVERRIDES="dxgi=n,b;winhttp=b" PROTON_ENABLE_WAYLAND=1 gamemoderun %command% --launcher-skip "two words"')).toEqual({
@@ -52,18 +52,40 @@ it('validates persisted launch tool settings at the IPC boundary', () => {
   expect(normalizeLaunchTools(undefined)).toEqual(defaultLaunchTools);
   expect(() => normalizeLaunchTools({ ...defaultLaunchTools, mangoHud:'yes' })).toThrow();
   expect(() => normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:'yes' })).toThrow();
-  expect(normalizeLaunchTools({ mangoHud:false, gamescope:false, gamescopeArgs:'', launchOptions:'' }).dualSenseCompatibility).toBe(false);
+  expect(normalizeLaunchTools({ mangoHud:false, gamescope:false, gamescopeArgs:'', launchOptions:'' }).dualSenseCompatibility).toBeUndefined();
   expect(normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:true }).dualSenseCompatibility).toBe(true);
+  expect(normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:'enabled' }).dualSenseCompatibility).toBe(true);
+  expect(normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:'disabled' }).dualSenseCompatibility).toBe('disabled');
+  expect(normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:false }).dualSenseCompatibility).toBeUndefined();
+  expect(normalizeLaunchTools({ ...defaultLaunchTools, dualSenseCompatibility:'default' }).dualSenseCompatibility).toBeUndefined();
   expect(() => normalizeLaunchTools({ ...defaultLaunchTools, gamescopeArgs:'-f --' })).toThrow();
   expect(normalizeLaunchTools({ ...defaultLaunchTools, launchOptions:' PROTON_ENABLE_WAYLAND=1 %command% ' }).launchOptions).toBe('PROTON_ENABLE_WAYLAND=1 %command%');
 });
 
 
-it('keeps older controller settings intact and validates the optional DualShock 4 mode',()=>{
+it('keeps older controller settings intact and resolves per-game overrides over global defaults',()=>{
   expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:true}).dualShock4Compatibility).toBe(true);
-  expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:false}).dualShock4Compatibility).toBe(false);
+  expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:'enabled'}).dualShock4Compatibility).toBe(true);
+  expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:'disabled'}).dualShock4Compatibility).toBe('disabled');
+  expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:false}).dualShock4Compatibility).toBeUndefined();
+  expect(normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:'default'}).dualShock4Compatibility).toBeUndefined();
   expect(normalizeLaunchTools(defaultLaunchTools).dualShock4Compatibility).toBeUndefined();
   expect(()=>normalizeLaunchTools({...defaultLaunchTools,dualShock4Compatibility:'yes'})).toThrow('DualShock 4');
+
+  // Legacy `false` and unset values inherit global defaults; explicit `'disabled'` opts out.
+  expect(controllerCompatibilityMode(undefined, 'DualShock 4')).toBe('default');
+  expect(controllerCompatibilityMode(false, 'DualShock 4')).toBe('default');
+  expect(controllerCompatibilityMode(true, 'DualShock 4')).toBe('enabled');
+  expect(controllerCompatibilityMode('disabled', 'DualShock 4')).toBe('disabled');
+
+  expect(resolveControllerCompatibility(undefined, { dualShock4Compatibility: true, dualSenseCompatibility: false }))
+    .toEqual({ dualSenseCompatibility: false, dualShock4Compatibility: true });
+  expect(resolveControllerCompatibility({ dualSenseCompatibility: false, dualShock4Compatibility: false }, { dualSenseCompatibility: true, dualShock4Compatibility: true }))
+    .toEqual({ dualSenseCompatibility: true, dualShock4Compatibility: true });
+  expect(resolveControllerCompatibility({ dualSenseCompatibility: 'disabled', dualShock4Compatibility: 'disabled' }, { dualSenseCompatibility: true, dualShock4Compatibility: true }))
+    .toEqual({ dualSenseCompatibility: false, dualShock4Compatibility: false });
+  expect(resolveControllerCompatibility({ dualSenseCompatibility: true, dualShock4Compatibility: 'enabled' }, { dualSenseCompatibility: false, dualShock4Compatibility: false }))
+    .toEqual({ dualSenseCompatibility: true, dualShock4Compatibility: true });
 });
 
 it('places the Proton optional component options before %command% as plain environment assignments', () => {

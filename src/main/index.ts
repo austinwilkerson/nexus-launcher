@@ -60,10 +60,9 @@ import { spawnGameProcess, type GameProcess } from './game-process.js';
 import { gameLocaleEnvironment, installedGameLocales, installedGameTitleId, supportedGameLocale } from './game-locale.js';
 import { antiCheatEnvironment } from './anti-cheat.js';
 import { gameLaunchArguments, launchEnvironmentForRuntime, preparedGameWine } from './game-launch.js';
-import { parseLaunchOptions } from '../shared/launch-tools.js';
+import { controllerCompatibilityMode, normalizeLaunchTools, parseLaunchOptions, resolveControllerCompatibility } from '../shared/launch-tools.js';
 import { ConnectivityMonitor } from './connectivity.js';
 import { prepareGameWrapper, type GameWrapper } from './game-wrapper.js';
-import { normalizeLaunchTools } from '../shared/launch-tools.js';
 import { LauncherUpdater } from './launcher-update.js';
 import {XboxChatWindows} from './xbox-chat-windows.js';
 import {XboxChatReads} from './xbox-chat-reads.js';
@@ -1454,8 +1453,21 @@ async function prepareGameLaunch(id: string, steam?: SteamGameContext): Promise<
   try {
     if (steam || steamLauncherSession) writeLaunchLog('Steam launch context forwarded from a shortcut.');
     steamSignal?.throwIfAborted();
-    if (game.launchTools?.dualSenseCompatibility) writeLaunchLog('DualSense compatibility mode enabled for this game (054c:0ce6).');
-    if (game.launchTools?.dualShock4Compatibility) writeLaunchLog('DualShock 4 compatibility mode enabled for this game (v1, v2 and wireless adapter).');
+    const controllerDefaults = {
+      dualSenseCompatibility: store.settings.dualSenseCompatibility === true,
+      dualShock4Compatibility: store.settings.dualShock4Compatibility === true,
+    };
+    const effectiveControllers = resolveControllerCompatibility(game.launchTools, controllerDefaults);
+    if (effectiveControllers.dualSenseCompatibility) {
+      writeLaunchLog(controllerCompatibilityMode(game.launchTools?.dualSenseCompatibility, 'DualSense') === 'default'
+        ? 'DualSense compatibility mode enabled from global settings (054c:0ce6).'
+        : 'DualSense compatibility mode enabled for this game (054c:0ce6).');
+    }
+    if (effectiveControllers.dualShock4Compatibility) {
+      writeLaunchLog(controllerCompatibilityMode(game.launchTools?.dualShock4Compatibility, 'DualShock 4') === 'default'
+        ? 'DualShock 4 compatibility mode enabled from global settings (v1, v2 and wireless adapter).'
+        : 'DualShock 4 compatibility mode enabled for this game (v1, v2 and wireless adapter).');
+    }
     await prepareSystemWallet();
     const legacyPrefixRoot = runtimeContext.legacyPrefixRoot;
     const compatibilityDataPath = runtimeContext.compatibilityDataPath;
@@ -1474,7 +1486,7 @@ async function prepareGameLaunch(id: string, steam?: SteamGameContext): Promise<
       ? 'Steam overlay libraries available for the game command.'
       : 'Steam overlay libraries were not found in the Steam installation; the game starts without the overlay.');
     launchWrapper = await prepareGameWrapper(preparedGameWine(protonRunner, wine), game.launchTools, path.join(dataRoot, 'launch-wrappers'), launchEnvironment, game.path,
-      { steamOverlayLibraries: steamOverlay });
+      { steamOverlayLibraries: steamOverlay, controllerDefaults });
     args[2] = launchWrapper.command;
     if (protonRunner) {
       // The optional component is selected by the game's launch options, not by
@@ -2462,6 +2474,8 @@ function registerIpc(): void {
     if (typeof patch.externalXodusRoot === 'string') allowed.externalXodusRoot = patch.externalXodusRoot.trim() ? path.resolve(patch.externalXodusRoot) : '';
     if (typeof patch.runtimeRoot === 'string') allowed.runtimeRoot = path.resolve(patch.runtimeRoot);
     if (typeof patch.verboseLogs === 'boolean') allowed.verboseLogs = patch.verboseLogs;
+    if (patch.dualSenseCompatibility !== undefined) { if (typeof patch.dualSenseCompatibility !== 'boolean') throw Error('Invalid DualSense compatibility setting.'); allowed.dualSenseCompatibility = patch.dualSenseCompatibility; }
+    if (patch.dualShock4Compatibility !== undefined) { if (typeof patch.dualShock4Compatibility !== 'boolean') throw Error('Invalid DualShock 4 compatibility setting.'); allowed.dualShock4Compatibility = patch.dualShock4Compatibility; }
     if (patch.multiAccountEnabled !== undefined) {if(typeof patch.multiAccountEnabled !== 'boolean')throw Error('Invalid account-management setting.');allowed.multiAccountEnabled=patch.multiAccountEnabled;}
     if (patch.closeToTray !== undefined) {if(typeof patch.closeToTray !== 'boolean')throw Error('Invalid close-to-tray setting.');allowed.closeToTray=patch.closeToTray;}
     if (typeof patch.firstRunCompleted === 'boolean') allowed.firstRunCompleted = patch.firstRunCompleted;

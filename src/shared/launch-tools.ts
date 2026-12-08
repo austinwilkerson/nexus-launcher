@@ -1,6 +1,40 @@
-import type { GameLaunchTools } from './types.js';
+import type { ControllerCompatibilityMode, GameLaunchTools } from './types.js';
 
-export const defaultLaunchTools: GameLaunchTools = { dualSenseCompatibility: false, mangoHud: false, gamescope: false, gamescopeArgs: '', launchOptions: '' };
+export const defaultLaunchTools: GameLaunchTools = { mangoHud: false, gamescope: false, gamescopeArgs: '', launchOptions: '' };
+
+export interface ControllerCompatibilityDefaults {
+  dualSenseCompatibility?: boolean;
+  dualShock4Compatibility?: boolean;
+}
+
+/** Normalizes legacy booleans and explicit 3-state per-game overrides.
+ * Legacy `false` (previously written as the default) inherits global settings;
+ * explicit `'disabled'` opts a game out even when the global default is on. */
+export function controllerCompatibilityMode(value: unknown, label: 'DualSense' | 'DualShock 4'): ControllerCompatibilityMode {
+  if (value === undefined || value === false || value === 'default') return 'default';
+  if (value === true || value === 'enabled') return 'enabled';
+  if (value === 'disabled') return 'disabled';
+  throw Error(`Invalid ${label} compatibility setting.`);
+}
+
+export function normalizeControllerCompatibility(value: unknown, label: 'DualSense' | 'DualShock 4'): true | 'disabled' | undefined {
+  const mode = controllerCompatibilityMode(value, label);
+  return mode === 'enabled' ? true : mode === 'disabled' ? 'disabled' : undefined;
+}
+
+export function resolveControllerCompatibility(
+  tools: Pick<GameLaunchTools, 'dualSenseCompatibility' | 'dualShock4Compatibility'> | undefined,
+  defaults: ControllerCompatibilityDefaults = {},
+): { dualSenseCompatibility: boolean; dualShock4Compatibility: boolean } {
+  const resolve = (value: unknown, fallback: boolean, label: 'DualSense' | 'DualShock 4') => {
+    const mode = controllerCompatibilityMode(value, label);
+    return mode === 'default' ? fallback : mode === 'enabled';
+  };
+  return {
+    dualSenseCompatibility: resolve(tools?.dualSenseCompatibility, defaults.dualSenseCompatibility === true, 'DualSense'),
+    dualShock4Compatibility: resolve(tools?.dualShock4Compatibility, defaults.dualShock4Compatibility === true, 'DualShock 4'),
+  };
+}
 
 /** Command words only, never a shell program. Quotes group literal arguments. */
 export function commandWords(input: string): string[] {
@@ -50,9 +84,16 @@ export function normalizeLaunchTools(value: unknown): GameLaunchTools {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid game launch tools.');
   const tools = value as Record<string, unknown>;
   if (typeof tools.mangoHud !== 'boolean' || typeof tools.gamescope !== 'boolean' || typeof tools.gamescopeArgs !== 'string' || typeof tools.launchOptions !== 'string') throw Error('Invalid game launch tools.');
-  if (tools.dualSenseCompatibility !== undefined && typeof tools.dualSenseCompatibility !== 'boolean') throw Error('Invalid DualSense compatibility setting.');
-  if (tools.dualShock4Compatibility !== undefined && typeof tools.dualShock4Compatibility !== 'boolean') throw Error('Invalid DualShock 4 compatibility setting.');
-  const result = { ...(tools.dualShock4Compatibility !== undefined ? {dualShock4Compatibility:tools.dualShock4Compatibility} : {}), dualSenseCompatibility: tools.dualSenseCompatibility ?? false, mangoHud: tools.mangoHud, gamescope: tools.gamescope, gamescopeArgs: tools.gamescopeArgs.trim(), launchOptions: tools.launchOptions.trim() };
+  const dualSenseCompatibility = normalizeControllerCompatibility(tools.dualSenseCompatibility, 'DualSense');
+  const dualShock4Compatibility = normalizeControllerCompatibility(tools.dualShock4Compatibility, 'DualShock 4');
+  const result: GameLaunchTools = {
+    ...(dualSenseCompatibility !== undefined ? { dualSenseCompatibility } : {}),
+    ...(dualShock4Compatibility !== undefined ? { dualShock4Compatibility } : {}),
+    mangoHud: tools.mangoHud,
+    gamescope: tools.gamescope,
+    gamescopeArgs: tools.gamescopeArgs.trim(),
+    launchOptions: tools.launchOptions.trim(),
+  };
   const args = commandWords(result.gamescopeArgs);
   if (args.includes('--') || args.some(arg => arg.includes('%command%'))) throw Error('Gamescope options must not include -- or %command%; Nexus adds the game command.');
   parseLaunchOptions(result.launchOptions);

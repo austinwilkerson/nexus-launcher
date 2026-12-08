@@ -347,3 +347,20 @@ it('defaults account management off and persists only an explicit boolean prefer
  await writeFile(path.join(directory,'launcher-state.json'),JSON.stringify({settings:{multiAccountEnabled:'true'}}));
  const invalid=new StateStore(directory);await invalid.load();expect(invalid.settings.multiAccountEnabled).toBe(false);
 });
+
+it('defaults global controller compatibility modes off, persists explicit booleans and rejects invalid values', async () => {
+ const directory=await mkdtemp(path.join(tmpdir(),'nexus-controller-defaults-'));created.push(directory);
+ const store=new StateStore(directory);await store.load();
+ expect(store.settings.dualSenseCompatibility).toBe(false);
+ expect(store.settings.dualShock4Compatibility).toBe(false);
+ await store.setSettings({dualSenseCompatibility:true,dualShock4Compatibility:true});
+ const reopened=new StateStore(directory);await reopened.load();
+ expect(reopened.settings.dualSenseCompatibility).toBe(true);
+ expect(reopened.settings.dualShock4Compatibility).toBe(true);
+ await expect(reopened.setSettings({dualSenseCompatibility:'yes' as any})).rejects.toThrow('Invalid DualSense compatibility setting');
+ await expect(reopened.setSettings({dualShock4Compatibility:'yes' as any})).rejects.toThrow('Invalid DualShock 4 compatibility setting');
+ await writeFile(path.join(directory,'launcher-state.json'),JSON.stringify({settings:{dualSenseCompatibility:'true',dualShock4Compatibility:1}}));
+ const invalid=new StateStore(directory);await invalid.load();
+ expect(invalid.settings.dualSenseCompatibility).toBe(false);
+ expect(invalid.settings.dualShock4Compatibility).toBe(false);
+});

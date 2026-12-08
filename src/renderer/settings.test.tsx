@@ -191,3 +191,19 @@ it('keeps the interface language selector without the removed generic language w
   expect(html).toContain('Save language');
   expect(html).not.toContain('Launcher language only. Game language and Store region are set separately.');
 });
+it('shows global controller compatibility defaults off by default and reflects saved toggles', () => {
+  const offData = demoSnapshot();
+  const offHtml = renderToStaticMarkup(<SettingsPage data={offData} toast={() => {}} />);
+  const offCard = offHtml.match(/<section class="settings-card compact controller-settings"[\s\S]*?<\/section>/)?.[0] ?? '';
+  expect(offCard).toContain('Controllers');
+  expect(offCard).toContain('DualSense compatibility mode');
+  expect(offCard).toContain('DualShock 4 compatibility mode');
+  expect(offCard).toContain('054c:09cc');
+  expect(offCard).not.toContain('checked=""');
+
+  const onData = demoSnapshot();
+  onData.settings.dualShock4Compatibility = true;
+  const onHtml = renderToStaticMarkup(<SettingsPage data={onData} toast={() => {}} />);
+  const onCard = onHtml.match(/<section class="settings-card compact controller-settings"[\s\S]*?<\/section>/)?.[0] ?? '';
+  expect(onCard.match(/checked=""/g)?.length).toBe(1);
+});

@@ -36,6 +36,8 @@ const defaultSettings: Settings = {
   externalXodusRoot: '',
   runtimeRoot: path.join(defaultDataRoot, 'runtimes'),
   verboseLogs: false,
+  dualSenseCompatibility: false,
+  dualShock4Compatibility: false,
   ...defaultXboxOverlay,
 };
 
@@ -70,7 +72,7 @@ export class StateStore {
             ...task, status: 'paused' as const, canPause: true, controlPending: false,
             transferRate: undefined, phase: 'Paused — resume to reconnect and restore saved download checkpoints',
           } : task) : [],
-        settings: Object.fromEntries(Object.entries({ ...defaultSettings, ...parsed.settings, ...xboxOverlaySettings(parsed.settings??{}), downloadLimitMiB, shaderCacheLimitGiB, closeToTray: parsed.settings?.closeToTray === true, multiAccountEnabled: parsed.settings?.multiAccountEnabled === true, interfaceLanguage: interfaceLanguagePreference(parsed.settings?.interfaceLanguage) }).filter(([key]) => key !== 'separateGameProcess')) as unknown as Settings,
+        settings: Object.fromEntries(Object.entries({ ...defaultSettings, ...parsed.settings, ...xboxOverlaySettings(parsed.settings??{}), downloadLimitMiB, shaderCacheLimitGiB, closeToTray: parsed.settings?.closeToTray === true, multiAccountEnabled: parsed.settings?.multiAccountEnabled === true, dualSenseCompatibility: parsed.settings?.dualSenseCompatibility === true, dualShock4Compatibility: parsed.settings?.dualShock4Compatibility === true, interfaceLanguage: interfaceLanguagePreference(parsed.settings?.interfaceLanguage) }).filter(([key]) => key !== 'separateGameProcess')) as unknown as Settings,
         runtimeFamilyMigration: parsed.runtimeFamilyMigration === 1 ? 1 : undefined,
       };
     } catch (error) {
@@ -121,6 +123,8 @@ export class StateStore {
   async setSettings(patch: Partial<Settings>): Promise<Settings> {
     if (patch.multiAccountEnabled !== undefined && typeof patch.multiAccountEnabled !== 'boolean') throw Error('Invalid account-management setting.');
     if (patch.closeToTray !== undefined && typeof patch.closeToTray !== 'boolean') throw Error('Invalid close-to-tray setting.');
+    if (patch.dualSenseCompatibility !== undefined && typeof patch.dualSenseCompatibility !== 'boolean') throw Error('Invalid DualSense compatibility setting.');
+    if (patch.dualShock4Compatibility !== undefined && typeof patch.dualShock4Compatibility !== 'boolean') throw Error('Invalid DualShock 4 compatibility setting.');
     const overlay=xboxOverlayPatch(patch);patch={...patch,...overlay};
     if (patch.interfaceLanguage !== undefined && interfaceLanguagePreference(patch.interfaceLanguage) !== patch.interfaceLanguage) throw Error('Invalid interface language.');
     if (patch.downloadLimitMiB !== undefined) downloadLimitKiB(patch.downloadLimitMiB);

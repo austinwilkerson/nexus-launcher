@@ -117,9 +117,12 @@ export interface RuntimeStatus {
   error?: string;
 }
 
+export type ControllerCompatibilityMode = 'default' | 'enabled' | 'disabled';
+export type ControllerCompatibilitySetting = boolean | ControllerCompatibilityMode;
+
 export interface GameLaunchTools {
-  dualSenseCompatibility?: boolean;
-  dualShock4Compatibility?: boolean;
+  dualSenseCompatibility?: ControllerCompatibilitySetting;
+  dualShock4Compatibility?: ControllerCompatibilitySetting;
   mangoHud: boolean;
   gamescope: boolean;
   gamescopeArgs: string;
@@ -233,6 +236,8 @@ export interface Settings {
   externalXodusRoot: string;
   runtimeRoot: string;
   verboseLogs: boolean;
+  dualSenseCompatibility?: boolean;
+  dualShock4Compatibility?: boolean;
   overlayEnabled?:boolean;
   overlayShortcut?:string;
   overlaySide?:'left'|'right';
